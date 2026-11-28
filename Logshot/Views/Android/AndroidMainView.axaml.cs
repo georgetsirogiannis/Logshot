@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Logshot.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -21,10 +22,20 @@ public partial class AndroidMainView : UserControl
 
         DataContextChanged += (_, _) =>
         {
+            if (_boundViewModel != null)
+            {
+                _boundViewModel.AppViewModel.PropertyChanged -= AppViewModel_PropertyChanged;
+            }
+
             if (DataContext is MainViewModel vm)
             {
                 _boundViewModel = vm;
+                vm.AppViewModel.PropertyChanged += AppViewModel_PropertyChanged;
                 vm.InitializeApplicationCommand.Execute(null);
+            }
+            else
+            {
+                _boundViewModel = null;
             }
         };
     }
@@ -103,5 +114,42 @@ public partial class AndroidMainView : UserControl
                 }, Avalonia.Threading.DispatcherPriority.Render);
             }
         }
+    }
+
+    private void AppViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppViewModel.CurrentDay) &&
+            _boundViewModel?.AppViewModel.CurrentDay != null)
+        {
+            _boundViewModel.IsSidebarOpen = false;
+        }
+    }
+
+    private void DaysListBox_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (_boundViewModel == null)
+            return;
+
+        if (e.Source is Visual sourceVisual && sourceVisual.FindAncestorOfType<ListBoxItem>() != null)
+        {
+            _boundViewModel.IsSidebarOpen = false;
+        }
+    }
+
+    private async void AndroidAddCamera_Click(object? sender, RoutedEventArgs e)
+    {
+        var dayVm = _boundViewModel?.AppViewModel.CurrentDay;
+        if (dayVm == null)
+            return;
+
+        var textBox = this.FindControl<TextBox>("AndroidNewCameraLabelBox");
+        var label = textBox?.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+
+        await dayVm.AddCameraCommand.ExecuteAsync(label);
+
+        if (textBox != null)
+            textBox.Text = string.Empty;
     }
 }
