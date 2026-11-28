@@ -1766,7 +1766,7 @@ public partial class DayViewModel : ViewModelBase
                 Takes.Add(newTakeVm);
                 structureChanged = true;
             }
-            else if (!pendingTakeIds.Contains(tModel.Id))
+            else if (!pendingTakeIds.Contains(tModel.Id) && !existingTake.HasPendingTextSave)
             {
                 if (existingTake.SequenceOrder != tModel.SequenceOrder)
                 {
