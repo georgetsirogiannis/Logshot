@@ -274,11 +274,11 @@ public class DatabaseService
         });
     }
 
-    public async Task<int> DeleteDayAsync(Day day)
+    public Task<int> DeleteDayAsync(Day day)
     {
-        await InitAsync();
-        return await Task.Run(async () =>
+        return Enqueue(async () =>
         {
+            await InitAsync();
             int updated = 0;
             await _db.RunInTransactionAsync(tran =>
             {
@@ -302,11 +302,11 @@ public class DatabaseService
         });
     }
 
-    public async Task<int> DeleteProjectAsync(Project project)
+    public Task<int> DeleteProjectAsync(Project project)
     {
-        await InitAsync();
-        return await Task.Run(async () =>
+        return Enqueue(async () =>
         {
+            await InitAsync();
             int updated = 0;
             await _db.RunInTransactionAsync(tran =>
             {
@@ -532,48 +532,51 @@ public class DatabaseService
     /// Makes sure to insert or replace existing records based on their primary keys.
     /// Deleted records are also updated in the local database to reflect their deleted status.
     /// </summary>
-    public async Task<(int updatedProjects, int updatedDays, int updatedTakes)> SaveCloudDataAsync(
+    public Task<(int updatedProjects, int updatedDays, int updatedTakes)> SaveCloudDataAsync(
         List<Project> projects, List<Day> days, List<Take> takes)
     {
-        await InitAsync();
-        int updatedProjects = 0, updatedDays = 0, updatedTakes = 0;
-
-        // Fetch pending sync items to protect local un-synced data from being overwritten by stale cloud data
-        var pendingItems = await _db.Table<SyncQueueItem>().ToListAsync();
-        var pendingProjectIds = pendingItems.Where(i => i.EntityType == "Project").Select(i => i.EntityId).ToHashSet();
-        var pendingDayIds = pendingItems.Where(i => i.EntityType == "Day").Select(i => i.EntityId).ToHashSet();
-        var pendingTakeIds = pendingItems.Where(i => i.EntityType == "Take").Select(i => i.EntityId).ToHashSet();
-
-        await _db.RunInTransactionAsync(tran =>
+        return Enqueue(async () =>
         {
-            foreach (var p in projects)
-            {
-                if (!pendingProjectIds.Contains(p.Id))
-                {
-                    tran.InsertOrReplace(p);
-                    updatedProjects++;
-                }
-            }
+            await InitAsync();
+            int updatedProjects = 0, updatedDays = 0, updatedTakes = 0;
 
-            foreach (var d in days)
-            {
-                if (!pendingDayIds.Contains(d.Id))
-                {
-                    tran.InsertOrReplace(d);
-                    updatedDays++;
-                }
-            }
+            // Fetch pending sync items to protect local un-synced data from being overwritten by stale cloud data
+            var pendingItems = await _db.Table<SyncQueueItem>().ToListAsync();
+            var pendingProjectIds = pendingItems.Where(i => i.EntityType == "Project").Select(i => i.EntityId).ToHashSet();
+            var pendingDayIds = pendingItems.Where(i => i.EntityType == "Day").Select(i => i.EntityId).ToHashSet();
+            var pendingTakeIds = pendingItems.Where(i => i.EntityType == "Take").Select(i => i.EntityId).ToHashSet();
 
-            foreach (var t in takes)
+            await _db.RunInTransactionAsync(tran =>
             {
-                if (!pendingTakeIds.Contains(t.Id))
+                foreach (var p in projects)
                 {
-                    tran.InsertOrReplace(t);
-                    updatedTakes++;
+                    if (!pendingProjectIds.Contains(p.Id))
+                    {
+                        tran.InsertOrReplace(p);
+                        updatedProjects++;
+                    }
                 }
-            }
+
+                foreach (var d in days)
+                {
+                    if (!pendingDayIds.Contains(d.Id))
+                    {
+                        tran.InsertOrReplace(d);
+                        updatedDays++;
+                    }
+                }
+
+                foreach (var t in takes)
+                {
+                    if (!pendingTakeIds.Contains(t.Id))
+                    {
+                        tran.InsertOrReplace(t);
+                        updatedTakes++;
+                    }
+                }
+            });
+
+            return (updatedProjects, updatedDays, updatedTakes);
         });
-
-        return (updatedProjects, updatedDays, updatedTakes);
     }
 }
