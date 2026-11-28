@@ -159,7 +159,10 @@ public class SupabaseService
     private Supabase.Client _client = null!;
     private readonly DatabaseService _databaseService;
     private bool _isInitialized = false;
+    private bool _periodicPullStarted = false;
     private CancellationTokenSource? _debounceCts;
+    private readonly object _debounceLock = new();
+    private readonly SemaphoreSlim _initSemaphore = new(1, 1);
     private readonly SemaphoreSlim _syncSemaphore = new(1, 1);
     private int _activeTextEditorCount;
     private int _syncPending;
@@ -179,10 +182,13 @@ public class SupabaseService
     {
         if (_isInitialized && IsAuthenticated) return;
 
-        OnSyncStatusChanged?.Invoke(SyncIconPaths.Syncing, "Connecting...");
-
+        await _initSemaphore.WaitAsync();
         try
         {
+            if (_isInitialized && IsAuthenticated) return;
+
+            OnSyncStatusChanged?.Invoke(SyncIconPaths.Syncing, "Connecting...");
+
             var options = new SupabaseOptions
             {
                 AutoConnectRealtime = true,
@@ -230,13 +236,21 @@ public class SupabaseService
                 TriggerSync();
             }
 
-            StartPeriodicPull();
+            if (!_periodicPullStarted)
+            {
+                _periodicPullStarted = true;
+                StartPeriodicPull();
+            }
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Supabase Init Error: {ex.Message}");
             _isInitialized = false;
             OnSyncStatusChanged?.Invoke(SyncIconPaths.Warning, "Offline (Pending)");
+        }
+        finally
+        {
+            _initSemaphore.Release();
         }
     }
 
@@ -266,7 +280,10 @@ public class SupabaseService
             return;
         }
 
-        _debounceCts?.Cancel();
+        lock (_debounceLock)
+        {
+            _debounceCts?.Cancel();
+        }
 
         if (!await _syncSemaphore.WaitAsync(0))
         {
@@ -304,16 +321,24 @@ public class SupabaseService
 
         if (Volatile.Read(ref _activeTextEditorCount) > 0)
         {
-            _debounceCts?.Cancel();
+            lock (_debounceLock)
+            {
+                _debounceCts?.Cancel();
+            }
             Interlocked.Exchange(ref _syncPending, 1);
             return;
         }
 
         Interlocked.Exchange(ref _syncPending, 0);
 
-        _debounceCts?.Cancel();
-        _debounceCts = new CancellationTokenSource();
-        var token = _debounceCts.Token;
+        CancellationToken token;
+        lock (_debounceLock)
+        {
+            _debounceCts?.Cancel();
+            _debounceCts?.Dispose();
+            _debounceCts = new CancellationTokenSource();
+            token = _debounceCts.Token;
+        }
 
         Task.Run(async () =>
         {

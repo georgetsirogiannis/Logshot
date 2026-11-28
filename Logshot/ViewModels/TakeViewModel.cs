@@ -20,6 +20,7 @@ public partial class TakeViewModel : ViewModelBase
     private CancellationTokenSource? _textSaveCancellation;
     private Task? _pendingTextSaveTask;
     private bool _textSavePending;
+    public bool HasPendingTextSave => _textSavePending;
     private const int TextSaveDelayMilliseconds = 250;
     private string? _parsedCameraDataSource;
     private CameraDataManager.CameraDataStructure? _parsedCameraData;

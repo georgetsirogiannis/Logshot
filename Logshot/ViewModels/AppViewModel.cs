@@ -14,6 +14,8 @@ public partial class AppViewModel : ViewModelBase
 {
     private readonly DatabaseService _databaseService;
     private readonly System.Threading.SemaphoreSlim _loadLock = new(1, 1);
+    private System.Threading.CancellationTokenSource? _searchCts;
+    private int _dayLoadVersion;
 
     [ObservableProperty]
     private ObservableCollection<ProjectViewModel> _projects = new();
@@ -53,6 +55,12 @@ public partial class AppViewModel : ViewModelBase
 
     public async Task ExecuteSearchAsync(string query)
     {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        var cts = new System.Threading.CancellationTokenSource();
+        _searchCts = cts;
+        var token = cts.Token;
+
         if (string.IsNullOrWhiteSpace(query) || CurrentProject == null)
         {
             IsSearchActive = false;
@@ -71,6 +79,7 @@ public partial class AppViewModel : ViewModelBase
         {
             IsSearchActive = true;
             var allTakes = await _databaseService.GetTakesForProjectAsync(CurrentProject.Id);
+            if (token.IsCancellationRequested) return;
             matchingTakes = allTakes.Where(t => t.IsWildShot).ToList();
         }
         else
@@ -109,7 +118,12 @@ public partial class AppViewModel : ViewModelBase
 
             IsSearchActive = true;
             matchingTakes = await _databaseService.GetTakesForEpisodeSceneAsync(CurrentProject.Id, episode, scene);
+            if (token.IsCancellationRequested) return;
         }
+
+        var takesByDay = matchingTakes.GroupBy(t => t.DayId).ToDictionary(g => g.Key, g => g.ToList());
+        var projectDays = await _databaseService.GetDaysForProjectAsync(CurrentProject.Id);
+        if (token.IsCancellationRequested) return;
 
         SearchResultGroups.Clear();
 
@@ -118,9 +132,6 @@ public partial class AppViewModel : ViewModelBase
             HasNoSearchResults = true;
             return;
         }
-
-        var takesByDay = matchingTakes.GroupBy(t => t.DayId).ToDictionary(g => g.Key, g => g.ToList());
-        var projectDays = await _databaseService.GetDaysForProjectAsync(CurrentProject.Id);
 
         var sortedDays = projectDays
             .Where(d => takesByDay.ContainsKey(d.Id))
@@ -141,6 +152,8 @@ public partial class AppViewModel : ViewModelBase
                 groupVM.Takes.Add(takeVM);
             }
 
+            groupVM.UpdateRowVisibilities();
+            groupVM.BuildHierarchicalGroups();
             SearchResultGroups.Add(groupVM);
         }
 
@@ -287,6 +300,7 @@ public partial class AppViewModel : ViewModelBase
 
     private async Task LoadDayTakesAsync(DayViewModel day)
     {
+        var loadVersion = System.Threading.Interlocked.Increment(ref _dayLoadVersion);
         LoadingMessage = $"Loading Day {day.ShootDayNumber}...";
         IsLoading = true;
 
@@ -300,7 +314,10 @@ public partial class AppViewModel : ViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (System.Threading.Volatile.Read(ref _dayLoadVersion) == loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 
@@ -616,23 +633,12 @@ public partial class AppViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task SelectDay(DayViewModel? day)
+    public Task SelectDay(DayViewModel? day)
     {
-        if (day == null) return;
+        if (day == null) return Task.CompletedTask;
         ClearSearch();
         CurrentDay = day;
-
-        LoadingMessage = $"Loading Day {day.ShootDayNumber}...";
-        IsLoading = true;
-        await Task.Yield(); // Allows Avalonia to render the loading indicator immediately
-        try
-        {
-            await CurrentDay.LoadTakesCommand.ExecuteAsync(null);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        return Task.CompletedTask;
     }
 
     [RelayCommand]

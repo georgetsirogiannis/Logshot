@@ -44,11 +44,12 @@ public partial class TakeListGroupHeaderViewModel : TakeListItemViewModel
     }
 
     private readonly DayViewModel _parentDay;
-    private readonly SetupGroupViewModel _group;
+    private SetupGroupViewModel _group;
 
     public ICommand ToggleCollapsedCommand { get; }
     public ICommand AddShotCommand { get; }
     public ICommand AddTakeCommand { get; }
+    public SetupGroupViewModel Group => _group;
     public TakeViewModel? AnchorTake => _group.GroupedTakes.FirstOrDefault();
 
     public TakeListGroupHeaderViewModel(DayViewModel parentDay, SetupGroupViewModel group)
@@ -60,6 +61,13 @@ public partial class TakeListGroupHeaderViewModel : TakeListItemViewModel
         ToggleCollapsedCommand = new RelayCommand(ToggleCollapsed);
         AddShotCommand = new AsyncRelayCommand(AddShot);
         AddTakeCommand = new AsyncRelayCommand(AddTake);
+    }
+
+    public void UpdateFromGroup(SetupGroupViewModel group)
+    {
+        _group = group;
+        HeaderTitle = group.HeaderTitle;
+        IsCollapsed = group.IsCollapsed;
     }
 
     private void ToggleCollapsed()
