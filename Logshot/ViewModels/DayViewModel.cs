@@ -1567,7 +1567,7 @@ public partial class DayViewModel : ViewModelBase
                 {
                     if (existingHeader.SetupKey == newHeader.SetupKey)
                     {
-                        existingHeader.IsCollapsed = newHeader.IsCollapsed;
+                        existingHeader.UpdateFromGroup(newHeader.Group);
                         continue;
                     }
                 }
