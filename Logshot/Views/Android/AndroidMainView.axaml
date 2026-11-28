@@ -246,6 +246,13 @@
 
               <!-- Top Right Action Icons -->
               <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <!-- Manage Cameras Button -->
+                <Button Classes="quiet" Command="{Binding AppViewModel.CurrentDay.OpenCameraManagerCommand, FallbackValue=null}"
+                        Background="Transparent" Padding="8,6" MinHeight="40"
+                        IsVisible="{Binding AppViewModel.CurrentDay, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Path Data="{StaticResource IconCamera}" Width="18" Height="18" Stretch="Uniform" Fill="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                </Button>
+
                 <!-- Day Info Button -->
                 <Button Classes="quiet" Command="{Binding AppViewModel.CurrentDay.OpenDayInfoCommand, FallbackValue=null}"
                         Background="Transparent" Padding="8,6" MinHeight="40"
@@ -329,7 +336,7 @@
               </StackPanel>
 
               <!-- STATE 2: DAY SELECTED WORKSPACE -->
-              <Grid RowDefinitions="Auto, Auto, *, Auto" Margin="16,12">
+              <Grid RowDefinitions="Auto, *, Auto" Margin="16,12">
                 <Grid.IsVisible>
                   <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="AppViewModel.CurrentDay" Converter="{x:Static ObjectConverters.IsNotNull}"/>
@@ -392,64 +399,13 @@
                   </Border>
                 </Grid>
 
-                <!-- Camera Management Bar -->
-                <Grid Grid.Row="1" ColumnDefinitions="*, Auto" Margin="0,0,0,8">
-                  <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,8,0">
-                    <ItemsControl ItemsSource="{Binding AppViewModel.CurrentDay.ExtraCameraHeaders}" VerticalAlignment="Center">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <StackPanel Orientation="Horizontal" Spacing="6"/>
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ExtraCameraHeaderState">
-                          <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="12" Padding="10,4">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
-                              <ToggleButton Classes="quiet" FontSize="11" Padding="6,2" MinHeight="32" Background="Transparent" VerticalAlignment="Center"
-                                            IsChecked="{Binding IsDisabled}"
-                                            IsEnabled="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.IsFinalized}">
-                                <Panel>
-                                  <TextBlock Text="ON" IsVisible="{Binding !$parent[ToggleButton].IsChecked}" Foreground="{StaticResource ActionAccent}" FontWeight="Bold"/>
-                                  <TextBlock Text="OFF" IsVisible="{Binding $parent[ToggleButton].IsChecked}" Foreground="{StaticResource FailRed}" FontWeight="Bold"/>
-                                </Panel>
-                              </ToggleButton>
-                              <Button Classes="quiet" Content="✕" FontSize="11" Padding="6,2" MinHeight="32" Background="Transparent" Foreground="{StaticResource FailRed}"
-                                      IsEnabled="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.IsFinalized}">
-                                <Button.Flyout>
-                                  <Flyout>
-                                    <StackPanel Spacing="10">
-                                      <TextBlock FontSize="13" Text="{Binding Label, StringFormat='Remove {0} from all takes?'}"/>
-                                      <Button Content="Yes, Remove" Foreground="{StaticResource FailRed}" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                              Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.RemoveCameraCommand}"
-                                              CommandParameter="{Binding Label}"/>
-                                    </StackPanel>
-                                  </Flyout>
-                                </Button.Flyout>
-                              </Button>
-                            </StackPanel>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <TextBox Name="AndroidNewCameraLabelBox" PlaceholderText="CAM C" Width="76" FontSize="12" MinHeight="38" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                             IsReadOnly="{Binding AppViewModel.CurrentDay.IsFinalized, FallbackValue=False}"/>
-                    <Button Content="+ CAM" FontSize="12" FontWeight="Bold" Padding="10,4" MinHeight="38" VerticalAlignment="Center"
-                            Click="AndroidAddCamera_Click"
-                            IsEnabled="{Binding !AppViewModel.CurrentDay.IsFinalized}"/>
-                  </StackPanel>
-                </Grid>
-
                 <!-- Setup groups and takes feed -->
-                <Grid Grid.Row="2" Margin="0,0,0,8">
+                <Grid Grid.Row="1" Margin="0,0,0,8">
                   <android:AndroidTakeListView DataContext="{Binding AppViewModel.CurrentDay}"/>
                 </Grid>
 
                 <!-- Sticky Bottom Action Bar -->
-                <Border Grid.Row="3" Background="{StaticResource HeaderBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="12" Padding="8" Margin="0,4,0,0">
+                <Border Grid.Row="2" Background="{StaticResource HeaderBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="12" Padding="8" Margin="0,4,0,0">
                   <Grid ColumnDefinitions="*, *, *">
                     <Button Grid.Column="0" Content="+ SCENE" Command="{Binding AppViewModel.OpenAddSceneDialogCommand}" IsEnabled="{Binding !AppViewModel.CurrentDay.IsFinalized}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="48" Margin="0,0,4,0"/>
                     <Button Grid.Column="1" Content="+ SHOT" Command="{Binding AppViewModel.CurrentDay.AddShotCommand}" IsEnabled="{Binding !AppViewModel.CurrentDay.IsFinalized}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="48" Margin="2,0,2,0"/>
@@ -642,6 +598,68 @@
 
           <Button Grid.Row="1" Content="CLOSE" Command="{Binding AppViewModel.CurrentDay.CloseDayInfoCommand}" Background="{StaticResource ActionAccent}" Foreground="#121212" FontWeight="Bold" MinHeight="48" HorizontalAlignment="Right" Padding="20,8" Margin="0,12,0,0"/>
         </Grid>
+      </Border>
+    </Grid>
+
+    <!-- Manage Cameras Modal -->
+    <Grid Background="#B2000000" IsVisible="{Binding AppViewModel.CurrentDay.IsCameraManagerOpen, FallbackValue=False}" ZIndex="260" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+      <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="16" Width="340" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel Spacing="16">
+          <TextBlock Text="MANAGE CAMERAS" FontSize="18" FontWeight="Bold" Foreground="{StaticResource ActionAccent}"/>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Active extra cameras:" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+            <TextBlock Text="No extra cameras added yet." FontSize="13" Foreground="{StaticResource TextSecondary}" FontStyle="Italic"
+                       IsVisible="{Binding !AppViewModel.CurrentDay.ExtraCameraHeaders.Count, FallbackValue=False}"/>
+
+            <ItemsControl ItemsSource="{Binding AppViewModel.CurrentDay.ExtraCameraHeaders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExtraCameraHeaderState">
+                  <Border Background="{StaticResource HeaderBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="10" Padding="12,6" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="*, Auto, Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                      <ToggleButton Grid.Column="1" Classes="quiet" FontSize="12" Padding="10,4" MinHeight="40" Background="Transparent" VerticalAlignment="Center" Margin="0,0,4,0"
+                                    IsChecked="{Binding IsDisabled}"
+                                    IsEnabled="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.IsFinalized}">
+                        <Panel>
+                          <TextBlock Text="ON" IsVisible="{Binding !$parent[ToggleButton].IsChecked}" Foreground="{StaticResource ActionAccent}" FontWeight="Bold"/>
+                          <TextBlock Text="OFF" IsVisible="{Binding $parent[ToggleButton].IsChecked}" Foreground="{StaticResource FailRed}" FontWeight="Bold"/>
+                        </Panel>
+                      </ToggleButton>
+                      <Button Grid.Column="2" Classes="quiet" Content="✕" FontSize="14" Padding="10,4" MinHeight="40" Background="Transparent" Foreground="{StaticResource FailRed}"
+                              IsEnabled="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.IsFinalized}">
+                        <Button.Flyout>
+                          <Flyout>
+                            <StackPanel Spacing="10">
+                              <TextBlock FontSize="13" Text="{Binding Label, StringFormat='Remove {0} from all takes?'}"/>
+                              <Button Content="Yes, Remove" Foreground="{StaticResource FailRed}" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                      Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).AppViewModel.CurrentDay.RemoveCameraCommand}"
+                                      CommandParameter="{Binding Label}"/>
+                            </StackPanel>
+                          </Flyout>
+                        </Button.Flyout>
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Separator Background="{StaticResource BorderColor}"/>
+
+          <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0" Name="AndroidNewCameraLabelBox" PlaceholderText="e.g. CAM C" MinHeight="48" VerticalContentAlignment="Center"
+                     IsReadOnly="{Binding AppViewModel.CurrentDay.IsFinalized, FallbackValue=False}"/>
+            <Button Grid.Column="1" Content="+ ADD" FontWeight="Bold" MinHeight="48" Padding="14,8"
+                    Click="AndroidAddCamera_Click"
+                    IsEnabled="{Binding !AppViewModel.CurrentDay.IsFinalized}"/>
+          </Grid>
+
+          <Button Content="CLOSE" Command="{Binding AppViewModel.CurrentDay.CloseCameraManagerCommand}"
+                  Background="{StaticResource ActionAccent}" Foreground="#121212" FontWeight="Bold"
+                  MinHeight="48" HorizontalAlignment="Right" Padding="20,8"/>
+        </StackPanel>
       </Border>
     </Grid>
 

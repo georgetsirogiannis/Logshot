@@ -1300,6 +1300,21 @@ public partial class DayViewModel : ViewModelBase
         IsDayInfoOpen = false;
     }
 
+    [ObservableProperty]
+    private bool _isCameraManagerOpen = false;
+
+    [RelayCommand]
+    public void OpenCameraManager()
+    {
+        IsCameraManagerOpen = true;
+    }
+
+    [RelayCommand]
+    public void CloseCameraManager()
+    {
+        IsCameraManagerOpen = false;
+    }
+
     public void CalculateDayInfo()
     {
         if (Takes == null || !Takes.Any())
