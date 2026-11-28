@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -98,7 +99,63 @@ public class PdfExportService : IPdfExportService
 
         day.UpdateRowVisibilities();
 
-        Document.Create(container =>
+        var takes = day.Takes?.ToList() ?? new List<TakeViewModel>();
+        var forcedRepeatIndices = ResolveForcedRepeatRowIndices(project, day, takes);
+
+        BuildDocument(project, day, takes, forcedRepeatIndices, rowPages: null)
+            .GeneratePdf(stream);
+
+        return Task.CompletedTask;
+    }
+
+    private HashSet<int> ResolveForcedRepeatRowIndices(ProjectViewModel project, DayViewModel day, IReadOnlyList<TakeViewModel> takes)
+    {
+        var forcedRepeatIndices = new HashSet<int>();
+        if (takes.Count == 0)
+            return forcedRepeatIndices;
+
+        int maxPasses = Math.Min(10, takes.Count + 1);
+        for (int pass = 0; pass < maxPasses; pass++)
+        {
+            var rowPages = new int[takes.Count];
+            BuildDocument(project, day, takes, forcedRepeatIndices, rowPages)
+                .GeneratePdf(Stream.Null);
+
+            var nextForced = new HashSet<int>();
+            var seenPages = new HashSet<int> { 1 };
+
+            for (int i = 0; i < takes.Count; i++)
+            {
+                var take = takes[i];
+                if (take.HasVoidedCameras || take.IsSoundOnlyRow || take.IsEmptyRow)
+                    continue;
+
+                int page = rowPages[i];
+                if (page > 1 && seenPages.Add(page))
+                {
+                    nextForced.Add(i);
+                }
+            }
+
+            if (nextForced.SetEquals(forcedRepeatIndices))
+            {
+                return nextForced;
+            }
+
+            forcedRepeatIndices = nextForced;
+        }
+
+        return forcedRepeatIndices;
+    }
+
+    private IDocument BuildDocument(
+        ProjectViewModel project,
+        DayViewModel day,
+        IReadOnlyList<TakeViewModel> takes,
+        HashSet<int> forcedRepeatIndices,
+        int[]? rowPages)
+    {
+        return Document.Create(container =>
         {
             container.Page(page =>
             {
@@ -109,12 +166,9 @@ public class PdfExportService : IPdfExportService
                 page.DefaultTextStyle(x => x.FontFamily("Roboto Condensed").FontSize(8.5f).FontColor(Colors.Black));
 
                 page.Header().Element(c => ComposeHeader(c, project, day));
-                page.Content().Element(c => ComposeContent(c, project, day));
+                page.Content().Element(c => ComposeContent(c, project, day, takes, forcedRepeatIndices, rowPages));
             });
-        })
-        .GeneratePdf(stream);
-
-        return Task.CompletedTask;
+        });
     }
 
     private void ComposeHeader(IContainer container, ProjectViewModel project, DayViewModel day)
@@ -185,7 +239,13 @@ public class PdfExportService : IPdfExportService
         });
     }
 
-    private void ComposeContent(IContainer container, ProjectViewModel project, DayViewModel day)
+    private void ComposeContent(
+        IContainer container,
+        ProjectViewModel project,
+        DayViewModel day,
+        IReadOnlyList<TakeViewModel> takes,
+        HashSet<int> forcedRepeatIndices,
+        int[]? rowPages)
     {
         var extraCameras = day.ExtraActiveCameras?.ToList() ?? new();
         int extraCount = extraCameras.Count;
@@ -255,10 +315,13 @@ public class PdfExportService : IPdfExportService
                     IContainer NotesHeaderStyle(IContainer c) => c.Background("#505050").Border(0.5f).BorderColor(Colors.Black).PaddingVertical(3).PaddingHorizontal(6).AlignLeft().AlignMiddle();
                 });
 
-                if (day.Takes != null && day.Takes.Any())
+                if (takes.Count > 0)
                 {
-                    foreach (var take in day.Takes)
+                    for (int rowIndex = 0; rowIndex < takes.Count; rowIndex++)
                     {
+                        var take = takes[rowIndex];
+                        bool forceRepeat = forcedRepeatIndices.Contains(rowIndex);
+
                         if (take.IsGroupStart)
                         {
                             table.Cell().ColumnSpan((uint)totalColumnsCount)
@@ -288,9 +351,21 @@ public class PdfExportService : IPdfExportService
                         }
 
                         RenderSoundCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
-                        RenderEpisodeCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
-                        RenderSceneCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
-                        RenderShotCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
+
+                        IContainer epCellContainer = table.Cell();
+                        if (rowPages != null)
+                        {
+                            int capturedIndex = rowIndex;
+                            epCellContainer = epCellContainer.ShowIf(ctx =>
+                            {
+                                rowPages[capturedIndex] = ctx.PageNumber;
+                                return true;
+                            });
+                        }
+
+                        RenderEpisodeCell(epCellContainer.Element(c => ApplyCellBorderStyle(c, take)), take, forceRepeat);
+                        RenderSceneCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take, forceRepeat);
+                        RenderShotCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take, forceRepeat);
                         RenderTakeCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
                         RenderNotesCell(table.Cell().Element(c => ApplyCellBorderStyle(c, take)), take);
                     }
@@ -303,7 +378,7 @@ public class PdfExportService : IPdfExportService
                 }
             });
 
-            if (day.IsFinalized && day.Takes != null && day.Takes.Any())
+            if (day.IsFinalized && takes.Count > 0)
             {
                 column.Item().BorderTop(0).Border(0.5f).BorderColor(Colors.Black).Background(Colors.White)
                       .PaddingVertical(6).AlignCenter().AlignMiddle()
@@ -529,7 +604,7 @@ public class PdfExportService : IPdfExportService
         cell.AlignCenter().AlignMiddle().Text(FormatText(take.ShowSoundNotes ? (take.SoundNotes ?? "") : "—″—")).FontSize(8.5f);
     }
 
-    private void RenderEpisodeCell(IContainer cell, TakeViewModel take)
+    private void RenderEpisodeCell(IContainer cell, TakeViewModel take, bool forceRepeat)
     {
         if (take.HasVoidedCameras)
         {
@@ -537,11 +612,11 @@ public class PdfExportService : IPdfExportService
             return;
         }
 
-        if (take.IsSoundOnlyRow || !take.ShowEpisode) return;
+        if (take.IsSoundOnlyRow || (!take.ShowEpisode && !forceRepeat)) return;
         cell.AlignCenter().AlignMiddle().Text(FormatText(take.Episode ?? "")).FontSize(10f);
     }
 
-    private void RenderSceneCell(IContainer cell, TakeViewModel take)
+    private void RenderSceneCell(IContainer cell, TakeViewModel take, bool forceRepeat)
     {
         if (take.HasVoidedCameras)
         {
@@ -549,11 +624,11 @@ public class PdfExportService : IPdfExportService
             return;
         }
 
-        if (take.IsSoundOnlyRow || take.IsWildShot || !take.ShowScene) return;
+        if (take.IsSoundOnlyRow || take.IsWildShot || (!take.ShowScene && !forceRepeat)) return;
         cell.AlignCenter().AlignMiddle().Text(FormatText(take.Scene ?? "")).FontSize(10f);
     }
 
-    private void RenderShotCell(IContainer cell, TakeViewModel take)
+    private void RenderShotCell(IContainer cell, TakeViewModel take, bool forceRepeat)
     {
         if (take.HasVoidedCameras)
         {
@@ -561,7 +636,7 @@ public class PdfExportService : IPdfExportService
             return;
         }
 
-        if (take.IsSoundOnlyRow || take.IsWildShot || !take.ShowShot) return;
+        if (take.IsSoundOnlyRow || take.IsWildShot || (!take.ShowShot && !forceRepeat)) return;
         string shotStr = take.Shot > 0 ? take.Shot.ToString() : "";
         cell.AlignCenter().AlignMiddle().Text(shotStr).FontSize(10f);
     }

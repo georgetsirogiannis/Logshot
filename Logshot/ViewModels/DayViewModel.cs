@@ -436,7 +436,8 @@ public partial class DayViewModel : ViewModelBase
             e.PropertyName == nameof(TakeViewModel.SoundNotes) ||
             e.PropertyName == nameof(TakeViewModel.IsSoundOnlyRow) ||
             e.PropertyName == nameof(TakeViewModel.IsWildShot) ||
-            e.PropertyName == nameof(TakeViewModel.IsEmptyRow))
+            e.PropertyName == nameof(TakeViewModel.IsEmptyRow) ||
+            e.PropertyName == nameof(TakeViewModel.HasVoidedCameras))
         {
             UpdateRowVisibilities(sender as TakeViewModel);
             _ = UpdateTotalTakesCommand.ExecuteAsync(null);
@@ -1656,12 +1657,33 @@ public partial class DayViewModel : ViewModelBase
         {
             firstIndex = changedIndex;
             lastIndex = Math.Min(changedIndex + 1, orderedTakes.Count - 1);
+            while (lastIndex < orderedTakes.Count - 1 && orderedTakes[lastIndex].HasVoidedCameras)
+            {
+                lastIndex++;
+            }
+        }
+
+        // Voided (ΑΚΥΡΟ CLIP) rows never count as a content change for subsequent rows.
+        TakeViewModel? previousTake = null;
+        for (int i = firstIndex - 1; i >= 0; i--)
+        {
+            if (!orderedTakes[i].HasVoidedCameras)
+            {
+                previousTake = orderedTakes[i];
+                break;
+            }
         }
 
         for (int index = firstIndex; index <= lastIndex; index++)
         {
             var currentTake = orderedTakes[index];
-            if (index == 0)
+            if (currentTake.HasVoidedCameras)
+            {
+                currentTake.IsGroupStart = false;
+                continue;
+            }
+
+            if (previousTake == null)
             {
                 currentTake.IsGroupStart = false;
                 currentTake.ShowEpisode = true;
@@ -1676,10 +1698,9 @@ public partial class DayViewModel : ViewModelBase
                     cell.ShowRoll = true;
                 }
 
+                previousTake = currentTake;
                 continue;
             }
-
-            var previousTake = orderedTakes[index - 1];
 
             // Consecutive sound-only, wild-shot, and empty rows belong to the same group.
             currentTake.IsGroupStart = !(currentTake.IsSoundOnlyRow && previousTake.IsSoundOnlyRow) &&
@@ -1717,6 +1738,8 @@ public partial class DayViewModel : ViewModelBase
                     cell.ShowRoll = true;
                 }
             }
+
+            previousTake = currentTake;
         }
     }
 
