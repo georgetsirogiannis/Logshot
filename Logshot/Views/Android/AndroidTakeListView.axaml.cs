@@ -46,6 +46,10 @@ public partial class AndroidTakeListView : UserControl
         AddHandler(InputElement.TappedEvent, Touch_Tapped, RoutingStrategies.Tunnel);
         Loaded += (_, _) => AttachListScrollViewer();
         Unloaded += (_, _) => DetachListScrollViewer();
+        if (AndroidTakeListBox != null)
+        {
+            AndroidTakeListBox.TemplateApplied += (_, _) => AttachListScrollViewer();
+        }
 
         DataContextChanged += (_, _) =>
         {
@@ -196,11 +200,14 @@ public partial class AndroidTakeListView : UserControl
 
     private void ListScrollViewer_ScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        // Only update sticky header if extent height alone didn't change (prevents text-expansion layout shifts while typing)
-        var topLevel = TopLevel.GetTopLevel(this);
-        if (topLevel?.FocusManager?.GetFocusedElement() is TextBox tb && tb.AcceptsReturn)
+        // Only skip layout shifts caused by text expansion when the scroll offset itself did not move
+        if (Math.Abs(e.OffsetDelta.Y) < 0.5)
         {
-            return;
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel?.FocusManager?.GetFocusedElement() is TextBox { AcceptsReturn: true })
+            {
+                return;
+            }
         }
 
         UpdateStickyHeader();
@@ -208,7 +215,21 @@ public partial class AndroidTakeListView : UserControl
 
     private void FlatTakeList_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(UpdateStickyHeader, Avalonia.Threading.DispatcherPriority.Render);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            AttachListScrollViewer();
+            UpdateStickyHeader();
+        }, Avalonia.Threading.DispatcherPriority.Render);
+    }
+
+    private void ClearStickyHeader()
+    {
+        _currentStickyHeader = null;
+        if (_stickyHeaderHost != null)
+        {
+            _stickyHeaderHost.Content = null;
+            _stickyHeaderHost.IsVisible = false;
+        }
     }
 
     private void UpdateStickyHeader()
@@ -216,64 +237,65 @@ public partial class AndroidTakeListView : UserControl
         if (_dayVm == null || AndroidTakeListBox == null || _listScrollViewer == null || _stickyHeaderHost == null)
             return;
 
-        if (_currentStickyHeader != null && !_dayVm.FlatTakeList.Contains(_currentStickyHeader))
+        if (_dayVm.FlatTakeList.Count == 0)
         {
-            var anchorTake = _currentStickyHeader.AnchorTake;
-            _currentStickyHeader = _dayVm.FlatTakeList
-                .OfType<TakeListGroupHeaderViewModel>()
-                .FirstOrDefault(header => ReferenceEquals(header.AnchorTake, anchorTake));
-        }
-
-        if (_currentStickyHeader != null &&
-            AndroidTakeListBox.ContainerFromItem(_currentStickyHeader) is Control currentContainer &&
-            currentContainer.TranslatePoint(new Point(0, 0), _listScrollViewer) is Point currentOrigin &&
-            currentOrigin.Y >= 0)
-        {
-            var currentHeaderIndex = _dayVm.FlatTakeList.IndexOf(_currentStickyHeader);
-            var previousHeader = currentHeaderIndex > 0
-                ? _dayVm.FlatTakeList
-                    .Take(currentHeaderIndex)
-                    .OfType<TakeListGroupHeaderViewModel>()
-                    .LastOrDefault()
-                : null;
-
-            if (previousHeader != null)
-            {
-                _currentStickyHeader = previousHeader;
-                _stickyHeaderHost.Content = previousHeader;
-                _stickyHeaderHost.IsVisible = true;
-            }
-            else
-            {
-                _stickyHeaderHost.IsVisible = false;
-            }
-
+            ClearStickyHeader();
             UpdateScrollPositionPreview();
             return;
         }
 
-        var crossedHeader = AndroidTakeListBox.GetVisualDescendants()
+        var realizedItems = AndroidTakeListBox.GetVisualDescendants()
             .OfType<ListBoxItem>()
-            .Where(item => item.DataContext is TakeListGroupHeaderViewModel)
+            .Where(item => item.Bounds.Height > 0 && item.DataContext is TakeListItemViewModel)
             .Select(item => new
             {
-                Header = (TakeListGroupHeaderViewModel)item.DataContext!,
+                Item = (TakeListItemViewModel)item.DataContext!,
+                Height = item.Bounds.Height,
                 Origin = item.TranslatePoint(new Point(0, 0), _listScrollViewer)
             })
-            .Where(item => item.Origin is Point origin && origin.Y < 0)
-            .OrderByDescending(item => ((Point)item.Origin!).Y)
+            .Where(x => x.Origin.HasValue)
+            .OrderBy(x => x.Origin!.Value.Y)
+            .ToList();
+
+        if (realizedItems.Count == 0)
+            return;
+
+        TakeListGroupHeaderViewModel? activeHeader = null;
+
+        var crossedHeader = realizedItems
+            .Where(x => x.Item is TakeListGroupHeaderViewModel && x.Origin!.Value.Y < 0)
+            .OrderByDescending(x => x.Origin!.Value.Y)
             .FirstOrDefault();
 
         if (crossedHeader != null)
         {
-            _currentStickyHeader = crossedHeader.Header;
-            _stickyHeaderHost.Content = crossedHeader.Header;
+            activeHeader = (TakeListGroupHeaderViewModel)crossedHeader.Item;
+        }
+        else
+        {
+            var topVisible = realizedItems.FirstOrDefault(x => x.Origin!.Value.Y + x.Height > 0)
+                             ?? realizedItems.First();
+
+            int topIndex = _dayVm.FlatTakeList.IndexOf(topVisible.Item);
+            for (int i = topIndex - 1; i >= 0; i--)
+            {
+                if (_dayVm.FlatTakeList[i] is TakeListGroupHeaderViewModel header)
+                {
+                    activeHeader = header;
+                    break;
+                }
+            }
+        }
+
+        if (activeHeader != null)
+        {
+            _currentStickyHeader = activeHeader;
+            _stickyHeaderHost.Content = activeHeader;
             _stickyHeaderHost.IsVisible = true;
         }
-        else if (_currentStickyHeader == null)
+        else
         {
-            _stickyHeaderHost.Content = null;
-            _stickyHeaderHost.IsVisible = false;
+            ClearStickyHeader();
         }
 
         UpdateScrollPositionPreview();
