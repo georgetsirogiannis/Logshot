@@ -68,7 +68,7 @@
   <Border Background="Transparent"
           BorderBrush="{StaticResource GridLineColor}" 
           BorderThickness="0,0,0,1"
-          Padding="12,16,16,16" 
+          Padding="12,10,16,10" 
           MinHeight="{Binding RowMinHeight}" 
           PointerPressed="Background_PointerPressed"
           IsHitTestVisible="{Binding !$parent[views:AndroidTakeListView].((vm:DayViewModel)DataContext).IsFinalized}">
@@ -78,7 +78,7 @@
       <Grid RowDefinitions="Auto, Auto" IsVisible="{Binding !HasVoidedCameras}">
         
         <!-- HEADER: SHOT, TAKE & MENU -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto, Auto, Auto, *, Auto" Margin="0,0,0,16">
+        <Grid Grid.Row="0" ColumnDefinitions="Auto, Auto, Auto, *, Auto" Margin="0,0,0,10">
           
           <!-- Left: SHOT & TAKE -->
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -98,7 +98,6 @@
                          CornerRadius="8"
                           Background="{StaticResource InputBackground}"
                          IsReadOnly="{Binding IsWildOrSoundOnly}"/>
-                <Grid Height="20"/>
              </StackPanel>
              
              <!-- TAKE (ΛΗΨΗ) -->
@@ -186,7 +185,7 @@
 
         <!-- MAIN CONTENT (CAMERAS, SOUND, CHIPS & NOTES) -->
         <Grid Grid.Row="1">
-           <StackPanel Spacing="14">
+           <StackPanel Spacing="8">
               
               <!-- CAM A -->
               <Grid ColumnDefinitions="90, *">
@@ -258,7 +257,7 @@
               <ItemsControl ItemsSource="{Binding ExtraCameraRolls}">
                  <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CameraRollCell">
-                       <Grid ColumnDefinitions="90, *" Margin="0,8,0,0">
+                       <Grid ColumnDefinitions="90, *" Margin="0,4,0,0">
                           <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center">
                              <TextBlock Text="{Binding RollNumber}" FontSize="10" TextDecorations="Underline" Foreground="{StaticResource ActionAccent}" IsVisible="{Binding IsRollChangeMarked}"/>
                              <StackPanel Orientation="Horizontal" Spacing="2">
@@ -315,7 +314,7 @@
               </Grid>
 
               <!-- ACTION CHIPS BAR & TAKE NOTES -->
-              <StackPanel Spacing="12" Margin="0,6,0,0">
+              <StackPanel Spacing="8" Margin="0,2,0,0">
                  
                  <!-- Touch Action Chips Bar -->
                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -376,7 +375,7 @@
 
                  <!-- Observations / Notes -->
                  <Grid>
-                    <TextBox Classes="multiline-cell" Text="{Binding TakeNotes}" PlaceholderText="Add observations..." HorizontalAlignment="Stretch" MinHeight="64" TextWrapping="Wrap" AcceptsReturn="True" Padding="12" BorderThickness="0" CornerRadius="8" Background="{StaticResource InputBackground}" LostFocus="TextNotes_LostFocus"/>
+                    <TextBox Classes="multiline-cell" Text="{Binding TakeNotes}" PlaceholderText="Add observations..." HorizontalAlignment="Stretch" MinHeight="48" TextWrapping="Wrap" AcceptsReturn="True" Padding="12" BorderThickness="0" CornerRadius="8" Background="{StaticResource InputBackground}" LostFocus="TextNotes_LostFocus"/>
                     <Border Background="{StaticResource BlooperOrange}" HorizontalAlignment="Right" IsVisible="{Binding IsBlooper}" VerticalAlignment="Stretch" Width="5" CornerRadius="0,8,8,0"/>
                  </Grid>
               </StackPanel>

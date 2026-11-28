@@ -10,7 +10,7 @@
 
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:TakeListGroupHeaderViewModel" x:CompileBindings="False">
-      <Border Margin="0,0,0,16" Background="Transparent">
+      <Border Margin="0,0,0,8" Background="Transparent">
         <Border Background="{StaticResource HeaderBackground}" CornerRadius="10" Padding="14,12"
                 BorderBrush="{StaticResource BorderColor}" BorderThickness="1">
           <Button Classes="quiet" Command="{Binding ToggleCollapsedCommand}"
