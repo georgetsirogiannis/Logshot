@@ -250,25 +250,25 @@
                 <Button Classes="quiet" Command="{Binding AppViewModel.CurrentDay.OpenCameraManagerCommand, FallbackValue=null}"
                         Background="Transparent" Padding="8,6" MinHeight="40"
                         IsVisible="{Binding AppViewModel.CurrentDay, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <Path Data="{StaticResource IconCamera}" Width="18" Height="18" Stretch="Uniform" Fill="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconCamera}" Width="18" Height="18" Foreground="{StaticResource TextSecondary}"/>
                 </Button>
 
                 <!-- Day Info Button -->
                 <Button Classes="quiet" Command="{Binding AppViewModel.CurrentDay.OpenDayInfoCommand, FallbackValue=null}"
                         Background="Transparent" Padding="8,6" MinHeight="40"
                         IsVisible="{Binding AppViewModel.CurrentDay, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <Path Data="{StaticResource IconInfo}" Width="18" Height="18" Stretch="Uniform" Fill="{StaticResource ActionAccent}" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconInfo}" Width="18" Height="18" Foreground="{StaticResource ActionAccent}"/>
                 </Button>
 
                 <!-- Cloud Sync Status Icon -->
                 <Button Classes="quiet" Command="{Binding ManualSyncCommand}"
                         Background="Transparent" Padding="8,6" MinHeight="40">
-                  <Path Data="{Binding SyncIcon}" Width="20" Height="15" Stretch="Uniform" Fill="{Binding SyncIconColor}" VerticalAlignment="Center" Margin="0,0,0,0"/>
+                  <PathIcon Data="{Binding SyncIcon}" Width="20" Height="20" Foreground="{Binding SyncIconColor}"/>
                 </Button>
 
                 <!-- Settings / Info Button -->
                 <Button Classes="quiet" Command="{Binding ToggleInfoViewCommand}" Background="Transparent" Padding="8,6" MinHeight="40">
-                  <Path Data="{StaticResource IconSettings}" Width="18" Height="18" Stretch="Uniform" Fill="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                  <PathIcon Data="{StaticResource IconSettings}" Width="18" Height="18" Foreground="{StaticResource TextSecondary}"/>
                 </Button>
               </StackPanel>
 
