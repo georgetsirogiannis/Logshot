@@ -5,29 +5,44 @@ namespace Logshot.Views;
 
 public partial class MainWindow : Window
 {
-    private bool _readyToClose;
+    private bool _isClosingConfirmed;
+    private bool _isShuttingDown;
 
     public MainWindow()
     {
         InitializeComponent();
     }
 
-    protected override void OnClosing(WindowClosingEventArgs e)
+    protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_readyToClose)
-        {
-            e.Cancel = true;
-            FlushThenClose();
-        }
         base.OnClosing(e);
-    }
 
-    private async void FlushThenClose()
-    {
-        if (DataContext is MainViewModel vm)
-            await vm.DatabaseService.WaitForPendingWritesAsync();
+        if (_isClosingConfirmed || e.IsProgrammatic)
+            return;
 
-        _readyToClose = true;
-        Close();
+        // Cancel the initial close synchronously so Avalonia doesn't tear down mid-await
+        e.Cancel = true;
+
+        // Ignore repeated clicks on the X button while shutdown sync is already running
+        if (_isShuttingDown)
+            return;
+
+        _isShuttingDown = true;
+
+        try
+        {
+            // Commit any currently focused TextBox before flushing
+            FocusManager?.Focus(null);
+
+            if (DataContext is MainViewModel vm)
+            {
+                await vm.PrepareForShutdownAsync();
+            }
+        }
+        finally
+        {
+            _isClosingConfirmed = true;
+            Close();
+        }
     }
 }

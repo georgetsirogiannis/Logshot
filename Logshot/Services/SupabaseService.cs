@@ -260,6 +260,73 @@ public class SupabaseService
     /// </summary>
     public Task ManualSyncAsync() => SyncAsync(pullFromCloud: true);
 
+    public bool IsSyncInProgress => _syncSemaphore.CurrentCount == 0;
+
+    /// <summary>
+    /// Flushes all pending local outbox items to Supabase before desktop shutdown.
+    /// Waits for any in-flight sync to finish, bypasses active-editor deferral,
+    /// skips pulling remote data, and enforces a strict timeout so offline exits never hang.
+    /// </summary>
+    public async Task FlushAndPushBeforeShutdownAsync(int timeoutMs = 8000)
+    {
+        lock (_debounceLock)
+        {
+            _debounceCts?.Cancel();
+        }
+
+        int pendingId = await _databaseService.GetLatestPendingSyncItemIdAsync();
+        if (pendingId == 0 && !IsSyncInProgress)
+        {
+            return; // Nothing to push and no sync currently in flight
+        }
+
+        using var timeoutCts = new CancellationTokenSource(timeoutMs);
+
+        try
+        {
+            if (!_isInitialized)
+            {
+                var initTask = InitializeAsync();
+                var completed = await Task.WhenAny(initTask, Task.Delay(timeoutMs, timeoutCts.Token));
+                if (completed != initTask)
+                {
+                    return;
+                }
+                await initTask;
+            }
+
+            if (!_isInitialized || !IsAuthenticated)
+            {
+                return;
+            }
+
+            await _syncSemaphore.WaitAsync(timeoutCts.Token);
+            try
+            {
+                OnSyncStatusChanged?.Invoke(SyncIconPaths.Syncing, "Syncing before exit...");
+                await ProcessSyncQueueInternalAsync();
+
+                // Drain anything enqueued right before the semaphore was acquired
+                if (await _databaseService.GetLatestPendingSyncItemIdAsync() > 0)
+                {
+                    await ProcessSyncQueueInternalAsync();
+                }
+            }
+            finally
+            {
+                _syncSemaphore.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine("Shutdown sync timed out; remaining items stay queued in SQLite.");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Shutdown sync error: {ex.Message}");
+        }
+    }
+
     private async Task SyncAsync(bool pullFromCloud)
     {
         // If connection wasn't established yet, try to connect now instead of giving up

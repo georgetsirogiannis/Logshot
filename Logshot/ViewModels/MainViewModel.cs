@@ -835,4 +835,75 @@ public partial class MainViewModel : ViewModelBase
     {
         await _supabaseService.ManualSyncAsync();
     }
+
+    public async Task PrepareForShutdownAsync()
+    {
+        try
+        {
+            // 1. Flush any pending 250ms debounced text edits on the active day
+            if (AppViewModel.CurrentDay != null)
+            {
+                var pendingTextSaves = AppViewModel.CurrentDay.Takes
+                    .Where(t => t.HasPendingTextSave)
+                    .Select(t => t.FlushPendingTextSaveAsync())
+                    .ToList();
+
+                if (pendingTextSaves.Count > 0)
+                {
+                    await Task.WhenAll(pendingTextSaves);
+                }
+            }
+
+            // Also flush if the user edited a take inside EP/SC search results
+            if (AppViewModel.IsSearchActive)
+            {
+                var pendingSearchSaves = AppViewModel.SearchResultGroups
+                    .SelectMany(g => g.Takes)
+                    .Where(t => t.HasPendingTextSave)
+                    .Select(t => t.FlushPendingTextSaveAsync())
+                    .ToList();
+
+                if (pendingSearchSaves.Count > 0)
+                {
+                    await Task.WhenAll(pendingSearchSaves);
+                }
+            }
+
+            // 2. Wait for all queued SQLite writes and SyncQueue inserts to finish
+            await _databaseService.WaitForPendingWritesAsync();
+
+            // 3. Push outbox changes to Supabase if anything is pending or currently syncing
+            bool hasPendingSync = await _databaseService.GetLatestPendingSyncItemIdAsync() > 0
+                                  || _supabaseService.IsSyncInProgress;
+
+            if (hasPendingSync)
+            {
+                AppViewModel.LoadingMessage = "Syncing to cloud before closing...";
+                AppViewModel.IsLoading = true;
+                await Task.Yield();
+
+                // Handle cold-start shutdown before the 1s delayed auto-login completed
+                if (!_supabaseService.IsAuthenticated &&
+                    RememberCredentials &&
+                    !string.IsNullOrWhiteSpace(AuthEmail) &&
+                    !string.IsNullOrWhiteSpace(AuthPassword))
+                {
+                    await TryAutoSignInAsync();
+                }
+
+                await _supabaseService.FlushAndPushBeforeShutdownAsync();
+            }
+
+            // 4. Cleanly close the SQLite connection before exit
+            await _databaseService.CloseAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Shutdown preparation error: {ex.Message}");
+        }
+        finally
+        {
+            AppViewModel.IsLoading = false;
+        }
+    }
 }
