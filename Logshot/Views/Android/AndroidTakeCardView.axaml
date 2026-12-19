@@ -173,6 +173,9 @@
                             <Button Classes="quiet" Content="Mark Failed" Command="{Binding MarkFailedCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
                             <Button Classes="quiet" Content="Toggle Pickup (PU)" Command="{Binding TogglePickupCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
                            <Separator Background="{StaticResource BorderColor}"/>
+                            <Button Classes="quiet" Content="Insert Empty Row Above" Command="{Binding $parent[views:AndroidTakeListView].((vm:DayViewModel)DataContext).InsertEmptyRowAboveCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                            <Button Classes="quiet" Content="Insert Empty Row Below" Command="{Binding $parent[views:AndroidTakeListView].((vm:DayViewModel)DataContext).InsertEmptyRowBelowCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                            <Separator Background="{StaticResource BorderColor}"/>
                             <Button Classes="quiet" Content="Delete Take" Click="DeleteTake_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="{StaticResource FailRed}" Padding="12" MinHeight="48"/>
                             <Button Classes="quiet" Content="Change Episode/Scene..." Command="{Binding OpenEpisodeSceneEditorCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
                         </StackPanel>
@@ -386,12 +389,31 @@
 
       <!-- VOIDED LAYOUT (Visible if any camera is voided) -->
       <StackPanel IsVisible="{Binding HasVoidedCameras}" VerticalAlignment="Center" Spacing="12" Margin="0,12">
-          <TextBlock Text="{Binding VoidedHeadingText, FallbackValue='ΑΚΥΡΟ CLIP'}" 
-                     FontSize="18" 
-                     FontWeight="Bold" 
-                     Foreground="{StaticResource FailRed}"
-                     HorizontalAlignment="Center" 
-                     TextAlignment="Center"/>
+          <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Text="{Binding VoidedHeadingText, FallbackValue='ΑΚΥΡΟ CLIP'}"
+                         FontSize="18"
+                         FontWeight="Bold"
+                          Foreground="{StaticResource FailRed}"
+                         HorizontalAlignment="Center"
+                         TextAlignment="Center"/>
+               <Button Grid.Column="1" Classes="quiet" Content="⋮" FontSize="24" FontWeight="Bold" Background="Transparent" Padding="8,4" MinHeight="48" MinWidth="48" VerticalAlignment="Center">
+                   <Button.Flyout>
+                       <Flyout Placement="BottomEdgeAlignedRight">
+                           <StackPanel Spacing="8" Width="220">
+                               <Button Classes="quiet" Content="Mark Circled" Command="{Binding MarkCircledCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                               <Button Classes="quiet" Content="Mark Failed" Command="{Binding MarkFailedCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                               <Button Classes="quiet" Content="Toggle Pickup (PU)" Command="{Binding TogglePickupCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                               <Separator Background="{StaticResource BorderColor}"/>
+                               <Button Classes="quiet" Content="Insert Empty Row Above" Command="{Binding $parent[views:AndroidTakeListView].((vm:DayViewModel)DataContext).InsertEmptyRowAboveCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                               <Button Classes="quiet" Content="Insert Empty Row Below" Command="{Binding $parent[views:AndroidTakeListView].((vm:DayViewModel)DataContext).InsertEmptyRowBelowCommand}" CommandParameter="{Binding}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                               <Separator Background="{StaticResource BorderColor}"/>
+                               <Button Classes="quiet" Content="Delete Take" Click="DeleteTake_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Foreground="{StaticResource FailRed}" Padding="12" MinHeight="48"/>
+                               <Button Classes="quiet" Content="Change Episode/Scene..." Command="{Binding OpenEpisodeSceneEditorCommand}" Click="CloseFlyout_Click" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12" MinHeight="48"/>
+                           </StackPanel>
+                       </Flyout>
+                   </Button.Flyout>
+               </Button>
+           </Grid>
 
                      
           <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
