@@ -152,6 +152,20 @@ public partial class AppViewModel : ViewModelBase
                 groupVM.Takes.Add(takeVM);
             }
 
+            var discoveredCameras = groupVM.Takes
+                .SelectMany(take => take.ActiveCameras)
+                .Distinct()
+                .ToList();
+
+            foreach (var camera in discoveredCameras)
+            {
+                if (!groupVM.ActiveCameras.Contains(camera))
+                    groupVM.ActiveCameras.Add(camera);
+            }
+
+            foreach (var takeVM in groupVM.Takes)
+                takeVM.RefreshExtraCameraRolls(groupVM.ActiveCameras);
+
             groupVM.UpdateRowVisibilities();
             groupVM.BuildHierarchicalGroups();
             SearchResultGroups.Add(groupVM);

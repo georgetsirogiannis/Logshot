@@ -6,6 +6,7 @@ using Logshot.Services;
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +21,7 @@ public partial class MainViewModel : ViewModelBase
     private int _cloudMergeScheduled;
 
     public DatabaseService DatabaseService => _databaseService;
-    public string AppVersion => $"v{typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
+    public string AppVersion => $"v{(Assembly.GetEntryAssembly() ?? typeof(MainViewModel).Assembly).GetName().Version?.ToString(3)}";
 
     public void BeginTextEditing() => _supabaseService.BeginTextEditing();
 
