@@ -367,7 +367,7 @@ public partial class TakeViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsEmptyRow));
         if (!_isSuppressingSave)
         {
-            _ = SaveTakeCommand.ExecuteAsync(null);
+            QueueTextSave();
         }
     }
 
@@ -976,14 +976,34 @@ public partial class TakeViewModel : ViewModelBase
         var cameraData = GetCameraDataCached();
         var cameras = _cameraDataManager.GetActiveCameraLabels(cameraData);
 
-        ActiveCameras = new ObservableCollection<string>(cameras);
-
-        var strikethrough = new Dictionary<string, bool>();
-        foreach (var camera in cameras)
+        if (!ActiveCameras.SequenceEqual(cameras))
         {
-            strikethrough[camera] = _cameraDataManager.IsCameraStrikethrough(cameraData, camera);
+            ActiveCameras = new ObservableCollection<string>(cameras);
         }
-        StrikethroughCameras = strikethrough;
+
+        bool strikethroughChanged = StrikethroughCameras.Count != cameras.Count;
+        if (!strikethroughChanged)
+        {
+            foreach (var camera in cameras)
+            {
+                bool isStrike = _cameraDataManager.IsCameraStrikethrough(cameraData, camera);
+                if (!StrikethroughCameras.TryGetValue(camera, out bool existing) || existing != isStrike)
+                {
+                    strikethroughChanged = true;
+                    break;
+                }
+            }
+        }
+
+        if (strikethroughChanged)
+        {
+            var strikethrough = new Dictionary<string, bool>(cameras.Count);
+            foreach (var camera in cameras)
+            {
+                strikethrough[camera] = _cameraDataManager.IsCameraStrikethrough(cameraData, camera);
+            }
+            StrikethroughCameras = strikethrough;
+        }
 
         OnPropertyChanged(nameof(IsCamANoRoll));
         OnPropertyChanged(nameof(IsCamBNoRoll));
@@ -1102,7 +1122,7 @@ public partial class TakeViewModel : ViewModelBase
     {
         _parsedCameraDataSource = null;
         _parsedCameraData = null;
-        _ = RefreshCameraData();
+        RefreshCameraDataSync();
 
         OnPropertyChanged(nameof(CamARoll));
         OnPropertyChanged(nameof(CamBRoll));
@@ -1136,10 +1156,6 @@ public partial class TakeViewModel : ViewModelBase
             cell.NotifyRollChanged();
         }
 
-        if (!_isSuppressingSave)
-        {
-            _ = SaveTakeCommand.ExecuteAsync(null);
-        }
     }
 
 
