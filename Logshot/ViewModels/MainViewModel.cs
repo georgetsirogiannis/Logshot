@@ -21,7 +21,10 @@ public partial class MainViewModel : ViewModelBase
     private int _cloudMergeScheduled;
 
     public DatabaseService DatabaseService => _databaseService;
-    public string AppVersion => $"v{(Assembly.GetEntryAssembly() ?? typeof(MainViewModel).Assembly).GetName().Version?.ToString(3)}";
+    public static string? PlatformVersion { get; set; }
+
+    public string AppVersion =>
+        $"v{PlatformVersion ?? (Assembly.GetEntryAssembly() ?? typeof(MainViewModel).Assembly).GetName().Version?.ToString(3)}";
 
     public void BeginTextEditing() => _supabaseService.BeginTextEditing();
 

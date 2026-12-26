@@ -128,9 +128,10 @@
 
     <!-- Custom Dictionary Modal -->
     <Grid Background="#B2000000" IsVisible="{Binding IsCustomDictModalOpen}" ZIndex="520"
-          VerticalAlignment="Stretch" HorizontalAlignment="Stretch"> 
-      <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1"
-              CornerRadius="12" Width="360" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+          VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource BorderColor}" BorderThickness="1"
+                CornerRadius="12" Width="360" Padding="24" Margin="0,16" VerticalAlignment="Center" HorizontalAlignment="Center">
         <StackPanel Spacing="16">
           <TextBlock Text="Custom Dictionary" FontSize="18" FontWeight="Bold" Foreground="{StaticResource ActionAccent}"/>
           <TextBlock Text="Add one pair per line (e.g. Κοτνινο = Κοντινό)" 
@@ -145,11 +146,12 @@
                    PlaceholderText="Typo = Correction"/>
           
           <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,8,0,0">
-             <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCustomDictCommand}" MinHeight="48" Padding="16,8"/>
+            <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCustomDictCommand}" MinHeight="48" Padding="16,8"/>
             <Button Content="Save Pairs" Command="{Binding SaveCustomDictCommand}" Background="{StaticResource ActionAccent}" Foreground="#121212" FontWeight="Bold" MinHeight="48" Padding="16,8"/>
           </StackPanel>
         </StackPanel>
-      </Border>
+        </Border>
+      </ScrollViewer>
     </Grid>
 
   </Grid>

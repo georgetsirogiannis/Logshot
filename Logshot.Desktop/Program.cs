@@ -11,6 +11,9 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        global::Logshot.ViewModels.MainViewModel.PlatformVersion =
+            typeof(Program).Assembly.GetName().Version?.ToString(3);
+
         Logshot.Services.PdfExportServiceRegistry.Instance = new Logshot.Desktop.Services.PdfExportService();
 
         BuildAvaloniaApp()
