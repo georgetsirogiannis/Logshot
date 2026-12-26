@@ -222,7 +222,21 @@ public class DatabaseService
 
     private async Task QueueSyncAction(string entityType, string entityId, string action)
     {
-        await _db.InsertAsync(new SyncQueueItem { EntityType = entityType, EntityId = entityId, Action = action });
+        await _db.RunInTransactionAsync(tran =>
+        {
+            tran.Execute(
+                "DELETE FROM SyncQueue WHERE EntityType = ? AND EntityId = ? AND Action = ?",
+                entityType,
+                entityId,
+                action);
+            tran.Insert(new SyncQueueItem
+            {
+                EntityType = entityType,
+                EntityId = entityId,
+                Action = action,
+                QueuedAt = DateTime.UtcNow
+            });
+        });
         // Fire the event to reset the 3-second debounce timer
         OnDataChanged?.Invoke();
     }
@@ -344,10 +358,13 @@ public class DatabaseService
 
     // --- OUTBOX QUEUE METHODS ---
 
-    public async Task<List<SyncQueueItem>> GetPendingSyncItemsAsync()
+    public async Task<HashSet<string>> GetPendingSyncEntityIdsAsync(string entityType)
     {
         await InitAsync();
-        return await _db.Table<SyncQueueItem>().OrderBy(x => x.Id).ToListAsync();
+        var rows = await _db.QueryAsync<EntityIdRow>(
+            "SELECT DISTINCT EntityId AS Id FROM SyncQueue WHERE EntityType = ?",
+            entityType);
+        return rows.Select(r => r.Id).ToHashSet();
     }
 
     public async Task<int> GetLatestPendingSyncItemIdAsync()

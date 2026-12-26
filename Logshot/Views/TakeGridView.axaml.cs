@@ -437,11 +437,11 @@ public partial class TakeGridView : UserControl
 
             if (textBox.DataContext is TakeViewModel vm)
             {
-                await vm.SaveTakeCommand.ExecuteAsync(null);
+                await vm.FlushPendingTextSaveAsync();
             }
             else if (textBox.DataContext is CameraRollCell cell)
             {
-                await cell.OwnerSaveAsync();
+                await cell.Owner.FlushPendingTextSaveAsync();
             }
         }
     }

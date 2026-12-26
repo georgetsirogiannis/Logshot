@@ -48,6 +48,11 @@ public partial class DayViewModel : ViewModelBase
     private readonly CameraDataManager _cameraDataManager;
     private readonly ContinuityService _continuityService;
     private bool _isSuppressingSave = false;
+    private CancellationTokenSource? _daySaveCancellation;
+    private Task? _pendingDaySaveTask;
+    private bool _daySavePending;
+    public bool HasPendingSave => _daySavePending;
+    private const int DaySaveDelayMilliseconds = 250;
     private CancellationTokenSource? _loadTakesCancellation;
     private List<TakeViewModel>? _orderedTakesCache;
     private Dictionary<TakeViewModel, int>? _takeIndexCache;
@@ -80,7 +85,64 @@ public partial class DayViewModel : ViewModelBase
 
         if (!_isSuppressingSave)
         {
-            _ = SaveDayCommand.ExecuteAsync(null);
+            QueueDaySave();
+        }
+    }
+
+    private void QueueDaySave()
+    {
+        _daySaveCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _daySaveCancellation = cancellation;
+        _daySavePending = true;
+        _pendingDaySaveTask = SaveDayAfterDelayAsync(cancellation);
+    }
+
+    public async Task FlushPendingSaveAsync()
+    {
+        var pendingTask = _pendingDaySaveTask;
+        if (pendingTask is null)
+            return;
+
+        _daySaveCancellation?.Cancel();
+
+        try
+        {
+            await pendingTask;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        var shouldFlush = _daySavePending;
+        _pendingDaySaveTask = null;
+        _daySavePending = false;
+
+        if (shouldFlush)
+        {
+            await SaveDayCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task SaveDayAfterDelayAsync(CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(DaySaveDelayMilliseconds, cancellation.Token);
+            _daySavePending = false;
+            await SaveDayCommand.ExecuteAsync(null);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_daySaveCancellation, cancellation))
+            {
+                _daySaveCancellation = null;
+            }
+
+            cancellation.Dispose();
         }
     }
 
@@ -407,8 +469,7 @@ public partial class DayViewModel : ViewModelBase
 
         // Recalculate visibility when rows are added or removed
         UpdateRowVisibilities();
-        _ = UpdateTotalTakesCommand.ExecuteAsync(null);
-        _ = UpdateCurrentShotCommand.ExecuteAsync(null);
+        RefreshCounters();
     }
 
     private void Take_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -425,13 +486,12 @@ public partial class DayViewModel : ViewModelBase
             ScheduleHierarchicalGroupsRebuild();
         }
 
-        // Recalculate visibility if one of the span-enabled text fields (OR the CameraData JSON) was edited
+        // Recalculate visibility if one of the span-enabled text fields (OR the CameraData JSON) was edited.
+        // CamARoll/CamBRoll always change together with CameraData, so checking CameraData avoids duplicate passes.
         if (e.PropertyName == nameof(TakeViewModel.Episode) ||
             e.PropertyName == nameof(TakeViewModel.Scene) ||
             e.PropertyName == nameof(TakeViewModel.Shot) ||
             e.PropertyName == nameof(TakeViewModel.TakeNumber) ||
-            e.PropertyName == nameof(TakeViewModel.CamARoll) ||
-            e.PropertyName == nameof(TakeViewModel.CamBRoll) ||
             e.PropertyName == nameof(TakeViewModel.CameraData) ||
             e.PropertyName == nameof(TakeViewModel.SoundNotes) ||
             e.PropertyName == nameof(TakeViewModel.IsSoundOnlyRow) ||
@@ -440,8 +500,14 @@ public partial class DayViewModel : ViewModelBase
             e.PropertyName == nameof(TakeViewModel.HasVoidedCameras))
         {
             UpdateRowVisibilities(sender as TakeViewModel);
-            _ = UpdateTotalTakesCommand.ExecuteAsync(null);
-            _ = UpdateCurrentShotCommand.ExecuteAsync(null);
+        }
+
+        if (e.PropertyName == nameof(TakeViewModel.Shot) ||
+            e.PropertyName == nameof(TakeViewModel.IsSoundOnlyRow) ||
+            e.PropertyName == nameof(TakeViewModel.IsWildShot) ||
+            e.PropertyName == nameof(TakeViewModel.IsEmptyRow))
+        {
+            RefreshCounters();
         }
     }
 
@@ -868,24 +934,58 @@ public partial class DayViewModel : ViewModelBase
         await SaveDayCommand.ExecuteAsync(null);
     }
 
-    [RelayCommand]
-    public async Task UpdateTotalTakes()
+    private void RefreshCounters()
     {
-        TotalTakes = Takes.Count(t => !t.IsSoundOnlyRow && !t.IsWildShot && !t.IsEmptyRow);
+        int count = 0;
+        int currentShot = 0;
+
+        for (int i = 0; i < Takes.Count; i++)
+        {
+            var t = Takes[i];
+            if (!t.IsSoundOnlyRow && !t.IsWildShot && !t.IsEmptyRow)
+            {
+                count++;
+                currentShot = t.Shot;
+            }
+        }
+
+        TotalTakes = count;
+        CurrentShot = currentShot;
     }
 
     [RelayCommand]
-    public async Task UpdateCurrentShot()
+    public Task UpdateTotalTakes()
     {
-        var validTakes = Takes.Where(t => !t.IsSoundOnlyRow && !t.IsWildShot && !t.IsEmptyRow).ToList();
-        if (validTakes.Count > 0)
+        int count = 0;
+        for (int i = 0; i < Takes.Count; i++)
         {
-            CurrentShot = validTakes.Last().Shot;
+            var t = Takes[i];
+            if (!t.IsSoundOnlyRow && !t.IsWildShot && !t.IsEmptyRow)
+            {
+                count++;
+            }
         }
-        else
+
+        TotalTakes = count;
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    public Task UpdateCurrentShot()
+    {
+        int currentShot = 0;
+        for (int i = Takes.Count - 1; i >= 0; i--)
         {
-            CurrentShot = 0;
+            var t = Takes[i];
+            if (!t.IsSoundOnlyRow && !t.IsWildShot && !t.IsEmptyRow)
+            {
+                currentShot = t.Shot;
+                break;
+            }
         }
+
+        CurrentShot = currentShot;
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -1764,8 +1864,7 @@ public partial class DayViewModel : ViewModelBase
     /// </summary>
     public async Task MergeTakesFromCloudAsync()
     {
-        var pendingItems = await _databaseService.GetPendingSyncItemsAsync();
-        var pendingTakeIds = pendingItems.Where(i => i.EntityType == "Take").Select(i => i.EntityId).ToHashSet();
+        var pendingTakeIds = await _databaseService.GetPendingSyncEntityIdsAsync("Take");
 
         var dbTakes = await _databaseService.GetTakesForDayAsync(Id);
         bool structureChanged = false;

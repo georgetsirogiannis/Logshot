@@ -815,7 +815,7 @@ public partial class AppViewModel : ViewModelBase
                         newDayVm.LoadFromModel(dModel);
                         project.Days.Add(newDayVm);
                     }
-                    else
+                    else if (!existingDay.HasPendingSave)
                     {
                         existingDay.LoadFromModel(dModel);
                     }

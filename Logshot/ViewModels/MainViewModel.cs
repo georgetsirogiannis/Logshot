@@ -847,6 +847,8 @@ public partial class MainViewModel : ViewModelBase
             // 1. Flush any pending 250ms debounced text edits on the active day
             if (AppViewModel.CurrentDay != null)
             {
+                await AppViewModel.CurrentDay.FlushPendingSaveAsync();
+
                 var pendingTextSaves = AppViewModel.CurrentDay.Takes
                     .Where(t => t.HasPendingTextSave)
                     .Select(t => t.FlushPendingTextSaveAsync())

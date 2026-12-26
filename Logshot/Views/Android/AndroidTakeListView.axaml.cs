@@ -244,39 +244,57 @@ public partial class AndroidTakeListView : UserControl
             return;
         }
 
-        var realizedItems = AndroidTakeListBox.GetVisualDescendants()
-            .OfType<ListBoxItem>()
-            .Where(item => item.Bounds.Height > 0 && item.DataContext is TakeListItemViewModel)
-            .Select(item => new
-            {
-                Item = (TakeListItemViewModel)item.DataContext!,
-                Height = item.Bounds.Height,
-                Origin = item.TranslatePoint(new Point(0, 0), _listScrollViewer)
-            })
-            .Where(x => x.Origin.HasValue)
-            .OrderBy(x => x.Origin!.Value.Y)
-            .ToList();
-
-        if (realizedItems.Count == 0)
+        if (AndroidTakeListBox.ItemsPanelRoot is not Panel panel)
             return;
 
-        TakeListGroupHeaderViewModel? activeHeader = null;
+        TakeListGroupHeaderViewModel? crossedHeader = null;
+        double crossedHeaderY = double.NegativeInfinity;
 
-        var crossedHeader = realizedItems
-            .Where(x => x.Item is TakeListGroupHeaderViewModel && x.Origin!.Value.Y < 0)
-            .OrderByDescending(x => x.Origin!.Value.Y)
-            .FirstOrDefault();
+        ListBoxItem? topVisibleContainer = null;
+        double topVisibleY = double.PositiveInfinity;
 
-        if (crossedHeader != null)
+        ListBoxItem? firstContainer = null;
+        double firstY = double.PositiveInfinity;
+
+        var children = panel.Children;
+        for (int i = 0; i < children.Count; i++)
         {
-            activeHeader = (TakeListGroupHeaderViewModel)crossedHeader.Item;
+            if (children[i] is not ListBoxItem item || item.Bounds.Height <= 0 || item.DataContext is not TakeListItemViewModel vm)
+                continue;
+
+            var origin = item.TranslatePoint(default, _listScrollViewer);
+            if (!origin.HasValue)
+                continue;
+
+            double y = origin.Value.Y;
+
+            if (vm is TakeListGroupHeaderViewModel header && y < 0 && y > crossedHeaderY)
+            {
+                crossedHeader = header;
+                crossedHeaderY = y;
+            }
+
+            if (y + item.Bounds.Height > 0 && y < topVisibleY)
+            {
+                topVisibleContainer = item;
+                topVisibleY = y;
+            }
+
+            if (y < firstY)
+            {
+                firstContainer = item;
+                firstY = y;
+            }
         }
-        else
-        {
-            var topVisible = realizedItems.FirstOrDefault(x => x.Origin!.Value.Y + x.Height > 0)
-                             ?? realizedItems.First();
 
-            int topIndex = _dayVm.FlatTakeList.IndexOf(topVisible.Item);
+        var referenceContainer = topVisibleContainer ?? firstContainer;
+        if (referenceContainer == null && crossedHeader == null)
+            return;
+
+        TakeListGroupHeaderViewModel? activeHeader = crossedHeader;
+        if (activeHeader == null && referenceContainer != null)
+        {
+            int topIndex = AndroidTakeListBox.IndexFromContainer(referenceContainer);
             for (int i = topIndex - 1; i >= 0; i--)
             {
                 if (_dayVm.FlatTakeList[i] is TakeListGroupHeaderViewModel header)
@@ -289,11 +307,14 @@ public partial class AndroidTakeListView : UserControl
 
         if (activeHeader != null)
         {
-            _currentStickyHeader = activeHeader;
-            _stickyHeaderHost.Content = activeHeader;
-            _stickyHeaderHost.IsVisible = true;
+            if (!ReferenceEquals(_currentStickyHeader, activeHeader) || !_stickyHeaderHost.IsVisible)
+            {
+                _currentStickyHeader = activeHeader;
+                _stickyHeaderHost.Content = activeHeader;
+                _stickyHeaderHost.IsVisible = true;
+            }
         }
-        else
+        else if (_currentStickyHeader != null || _stickyHeaderHost.IsVisible)
         {
             ClearStickyHeader();
         }
